@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Louis | Composer</title>
   
   <!-- === FAVICONS, THEME & MANIFEST (BEST PRACTICES) === -->
@@ -16,7 +16,7 @@
   <!-- Fonts & Stylesheets -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@700,400&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Syne:wght@700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
@@ -45,12 +45,12 @@
     <button class="nav-button" id="next" aria-label="Next Slide">›</button>
   </main>
 
-  <div class="side-buttons">
-    <button class="menu-button" id="about-btn">about</button>
-    <button class="menu-button" id="work-btn">work</button>
-    <button class="menu-button" id="contact-btn">contact</button>
-    <button class="menu-button" id="reset-btn">reset</button>
-  </div>
+  <nav class="side-buttons" aria-label="Site menu">
+    <button type="button" class="menu-button" id="about-btn" aria-controls="about-sheet" aria-expanded="false">about</button>
+    <button type="button" class="menu-button" id="work-btn" aria-controls="work-sheet" aria-expanded="false">work</button>
+    <button type="button" class="menu-button" id="contact-btn" aria-controls="contact-sheet" aria-expanded="false">contact</button>
+    <button type="button" class="menu-button" id="reset-btn">reset</button>
+  </nav>
 
   <div class="bottom-sheet" id="about-sheet" role="dialog" aria-modal="true" aria-labelledby="about-sheet-title">
     <div class="sheet-content">
