@@ -663,6 +663,7 @@ function toggleSheet(sheetName) {
         sheetElement.classList.add('visible');
         DOM.body.classList.add('sheet-is-open'); 
         state.activeSheet = sheetElement;
+        DOM.sheetButtons[sheetName]?.setAttribute('aria-expanded', 'true');
         updateAdaptiveLayout();
         sheetElement.querySelector('h2, li[tabindex="0"], input, textarea, button, .sheet-close')?.focus();
         
@@ -676,6 +677,7 @@ function closeAllSheets() {
         resetContactForm();
     }
     Object.values(DOM.sheets).forEach(s => s.classList.remove('visible'));
+    Object.values(DOM.sheetButtons).forEach(b => b?.setAttribute('aria-expanded', 'false'));
     DOM.body.classList.remove('sheet-is-open');
     state.activeSheet = null;
     updateAdaptiveLayout();
