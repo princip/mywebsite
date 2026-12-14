@@ -3,22 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Louis | Composer</title>
-  
+  <title>Louis Papalouis | Composer</title>
+
+  <!-- === SEARCH & LINK PREVIEWS === -->
+  <meta name="description" content="Louis Papalouis is a London-based composer of contemporary classical music, uniting historical influences with distinct contemporary sounds.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Louis Papalouis">
+  <meta property="og:title" content="Louis Papalouis | Composer">
+  <meta property="og:description" content="Contemporary classical music from London-based composer Louis Papalouis. Listen to selected works.">
+  <link rel="canonical" href="https://louispapalouis.com/">
+  <meta property="og:url" content="https://louispapalouis.com/">
+  <meta property="og:image" content="https://louispapalouis.com/images/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Desert buttes in black and white">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Louis Papalouis | Composer">
+  <meta name="twitter:description" content="Contemporary classical music from London-based composer Louis Papalouis.">
+  <meta name="twitter:image" content="https://louispapalouis.com/images/og-image.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Louis Papalouis",
+    "jobTitle": "Composer",
+    "description": "London-based composer of contemporary classical music.",
+    "url": "https://louispapalouis.com/",
+    "homeLocation": { "@type": "Place", "name": "London" }
+  }
+  </script>
+  <!-- ================================ -->
+
   <!-- === FAVICONS, THEME & MANIFEST (BEST PRACTICES) === -->
-  <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/site.webmanifest">
+  <!-- Relative paths: the site lives in /mywebsite/, so "/favicon.ico" pointed at the wrong place -->
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <meta name="theme-color" content="#18171A">
   <!-- ==================================================== -->
-  
+
   <!-- Fonts & Stylesheets -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Syne:wght@700&display=swap" rel="stylesheet">
-  
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Space+Mono:ital@0;1&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
   <link rel="stylesheet" href="styles.css">
 
@@ -28,74 +58,115 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  
+
   <h1 class="sr-only">Louis Papalouis | Composer</h1>
 
-  <div id="unmute-overlay">
-    <p>ENTER</p>
+  <!-- Entry screen (title card) -->
+  <div id="unmute-overlay" role="button" tabindex="0" aria-label="Enter the site. Music will play.">
+    <div class="intro-inner">
+      <p class="intro-name">louis papalouis</p>
+      <p class="intro-role">composer · london</p>
+      <p class="intro-enter">enter</p>
+      <p class="intro-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>
+        best with sound on
+      </p>
+    </div>
   </div>
 
   <div id="color-revealer"></div>
+
+  <!-- Visible name -->
+  <div class="wordmark" aria-hidden="true">
+    <span class="name">louis papalouis</span>
+    <span class="role">composer · london</span>
+  </div>
 
   <main>
     <div class="gallery">
       <!-- Slides will be dynamically generated here by script.js -->
     </div>
-    <button class="nav-button" id="prev" aria-label="Previous Slide">‹</button>
-    <button class="nav-button" id="next" aria-label="Next Slide">›</button>
+
+    <!-- Picture controls: previous, counter, next, fade to grey -->
+    <div class="picture-controls" role="group" aria-label="Picture controls">
+      <button type="button" class="pc-btn" id="prev" aria-label="Previous picture">‹</button>
+      <span class="counter" id="slide-counter" aria-live="polite">01 / 06</span>
+      <button type="button" class="pc-btn" id="next" aria-label="Next picture">›</button>
+      <span class="pc-divider" aria-hidden="true"></span>
+      <button type="button" class="pc-btn pc-fade" id="reset-btn" aria-label="Fade the picture back to grey" data-label="fade to grey">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+      </button>
+    </div>
   </main>
+
+  <!-- First-visit hint -->
+  <div class="reveal-hint" id="reveal-hint" aria-hidden="true">
+    <span class="ring"></span><span id="reveal-hint-text">move to reveal colour</span>
+  </div>
 
   <nav class="side-buttons" aria-label="Site menu">
     <button type="button" class="menu-button" id="about-btn" aria-controls="about-sheet" aria-expanded="false">about</button>
     <button type="button" class="menu-button" id="work-btn" aria-controls="work-sheet" aria-expanded="false">work</button>
     <button type="button" class="menu-button" id="contact-btn" aria-controls="contact-sheet" aria-expanded="false">contact</button>
-    <button type="button" class="menu-button" id="reset-btn">reset</button>
   </nav>
 
   <div class="bottom-sheet" id="about-sheet" role="dialog" aria-modal="true" aria-labelledby="about-sheet-title">
+    <span class="sheet-handle" aria-hidden="true"></span>
     <div class="sheet-content">
-      <h2 id="about-sheet-title">About Louis Papalouis</h2>
+      <h2 id="about-sheet-title" tabindex="-1">About Louis Papalouis</h2>
       <p>Hi, I'm Louis Papalouis, a composer based in London. I craft evocative contemporary classical music by uniting historical influences with distinct contemporary sounds. My compositions aim to resonate with emotional depth and modern sensibilities. I draw inspiration from the rich tapestry of history, inviting listeners into a world where the past and present harmonise in unexpected ways.</p>
     </div>
     <button class="sheet-close" aria-label="Close About panel">×</button>
   </div>
 
   <div class="bottom-sheet" id="work-sheet" role="dialog" aria-modal="true" aria-labelledby="work-sheet-title">
+    <span class="sheet-handle" aria-hidden="true"></span>
     <div class="sheet-content">
-      <h2 id="work-sheet-title">Selected Works</h2>
+      <h2 id="work-sheet-title" tabindex="-1">Selected Works</h2>
       <p id="track-title-info">Now Playing: <span id="track-title"></span></p>
       <ul id="work-track-list">
-        <!-- Tracks will be populated here by JavaScript -->
+        <!-- Listed here so search engines can read them; script.js rebuilds this list -->
+        <li>Aionios Trygos</li>
+        <li>Delta</li>
+        <li>Oh Tilda</li>
+        <li>R is for Rain</li>
+        <li>Mikro Enthymio</li>
+        <li>Solar Eclipse no.8</li>
       </ul>
     </div>
     <button class="sheet-close" aria-label="Close Work panel">×</button>
   </div>
 
   <div class="bottom-sheet" id="contact-sheet" role="dialog" aria-modal="true" aria-labelledby="contact-sheet-title">
+    <span class="sheet-handle" aria-hidden="true"></span>
     <div class="sheet-content">
-      <h2 id="contact-sheet-title">Contact</h2>
+      <h2 id="contact-sheet-title" tabindex="-1">Contact</h2>
       <form id="contact-form" novalidate>
         <div class="form-row">
           <div class="form-field">
             <label for="name" class="sr-only">Your Name</label>
             <input type="text" id="name" name="name" placeholder="Your Name" required>
           </div>
-          
+
           <div class="form-field">
             <label for="email" class="sr-only">Your Email</label>
             <input type="email" id="email" name="email" placeholder="Your Email" required>
           </div>
         </div>
-        
+
         <label for="message" class="sr-only">Your Message</label>
         <textarea id="message" name="message" placeholder="Your Message" required></textarea>
-        
-        <!-- CAPTCHA Field -->
+
+        <!-- Maths question: used only until a Cloudflare Turnstile site key is set in script.js -->
+        <label for="captcha" class="sr-only">Spam check</label>
         <input type="text" id="captcha" name="captcha" placeholder="What is 5 + 3?" required autocomplete="off">
-        
+
+        <!-- Cloudflare Turnstile appears here once its site key is set in script.js -->
+        <div id="turnstile-widget"></div>
+
         <!-- Honeypot field (hidden from users, catches bots) -->
         <input type="text" name="website" id="website" class="honeypot" tabindex="-1" autocomplete="off">
-        
+
         <div class="form-feedback" aria-live="polite"></div>
         <button type="submit">Send</button>
       </form>
@@ -103,8 +174,13 @@
     <button class="sheet-close" aria-label="Close Contact panel">×</button>
   </div>
 
-  <!-- NEW: Wrapper for positioning the player -->
+  <!-- Player, with the "now playing" line above it -->
   <div class="plyr-positioner">
+    <div class="now-playing" id="now-playing">
+      <span class="np-bars paused" id="np-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="np-label">now playing</span>
+      <span class="np-title" id="np-title"></span>
+    </div>
     <audio id="player"></audio>
   </div>
 

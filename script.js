@@ -10,39 +10,69 @@ const Analytics = {
     currentTrack: null,
     trackStartTime: null,
     
+    progressMilestones: [25, 50, 75],
+    milestonesSent: new Set(),
+
     init() {
         // Generate a session ID
-        this.sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        console.log('Analytics initialized - Session:', this.sessionId);
+        this.sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+
+        // If the visitor leaves mid-track, still record how far they listened
+        window.addEventListener('pagehide', () => this.flushCurrentTrack());
     },
-    
-    async track(eventName, eventData = {}) {
+
+    async track(eventName, eventData = {}, { keepalive = false } = {}) {
         const event = {
             session: this.sessionId,
             event: eventName,
             data: eventData,
             timestamp: Date.now()
         };
-        
-        console.log('📊 Analytics Event:', eventName, eventData);
-        
-        // Send to server
+
+        // Send to server ("keepalive" lets the request finish while the page closes)
         try {
             await fetch(this.analyticsEndpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(event)
+                body: JSON.stringify(event),
+                keepalive
             });
         } catch (error) {
             console.warn('Failed to send analytics:', error);
         }
     },
+
+    // One progress event at 25%, 50% and 75% of each track (instead of every 5 seconds)
+    checkProgress(trackTitle, percentageListened, duration, currentTime) {
+        this.progressMilestones.forEach((milestone) => {
+            if (percentageListened >= milestone && !this.milestonesSent.has(milestone)) {
+                this.milestonesSent.add(milestone);
+                this.trackProgress(trackTitle, milestone, duration, currentTime);
+            }
+        });
+    },
+
+    flushCurrentTrack() {
+        if (!this.currentTrack || !state.player || !(state.player.duration > 0)) return;
+        const percentageListened = (state.player.currentTime / state.player.duration) * 100;
+        const playDuration = this.trackStartTime ? (Date.now() - this.trackStartTime) / 1000 : 0;
+        this.track('track_completion', {
+            trackTitle: this.currentTrack,
+            percentageListened,
+            playDuration,
+            leftPage: true
+        }, { keepalive: true });
+        this.currentTrack = null;
+        this.trackStartTime = null;
+    },
     
     // Track audio playback
     trackPlay(trackTitle, trackIndex) {
+        // A new track (not a resume after pause) starts its milestones afresh
+        if (this.currentTrack !== trackTitle) this.milestonesSent = new Set();
         this.currentTrack = trackTitle;
-        this.trackStartTime = Date.now();
-        
+        this.trackStartTime = this.trackStartTime || Date.now();
+
         this.track('track_play', {
             trackTitle,
             trackIndex
@@ -75,11 +105,7 @@ const Analytics = {
 };
 
 // =======================================================================
-// === CAPTCHA SYSTEM ===
-// =======================================================================
-
-// =======================================================================
-// === CAPTCHA SYSTEM ===
+// === CAPTCHA SYSTEM (maths question, used until Turnstile is switched on) ===
 // =======================================================================
 
 const Captcha = {
@@ -142,12 +168,30 @@ const CONFIG = {
     PLAYER_DEFAULT_WIDTH_REM: 28.125,
     LAYOUT_MARGIN_REM: 1.25,
     PLAYER_MIN_FUNCTIONAL_WIDTH_REM: 17.5,
+
+    // Lock-screen / notification details shown while music plays
+    ARTIST_NAME: 'Louis Papalouis',
+    ALBUM_NAME: 'Selected Works',
+    LOCK_SCREEN_ARTWORK: [
+        { src: 'web-app-manifest-512x512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+
+    // Cloudflare Turnstile spam check for the contact form.
+    // Leave empty to keep the maths question. Paste your Turnstile SITE key here
+    // (the public one, never the secret key) once the worker checks tokens.
+    TURNSTILE_SITE_KEY: '0x4AAAAAAGuLEbb4qqS0QuGE',
+
+    RING_DOT_RADIUS: 3,
+    REVEAL_HINT_DELAY: 1600,
+    REVEAL_HINT_MAX_DURATION: 9000,
 };
 
 // --- DATA ---
+// Pictures are stored with the site (images/desktop, images/mobile)
 const backgroundImages = {
-    desktop: ['https://i.postimg.cc/MGr5s3CL/1.webp', 'https://i.postimg.cc/FKKGVXBc/2.webp', 'https://i.postimg.cc/W1T5tkm5/3.webp', 'https://i.postimg.cc/d1bBFktm/4.webp', 'https://i.postimg.cc/TwL9BqG3/5.webp', 'https://i.postimg.cc/438FvJbk/6.webp'],
-    mobile: ['https://i.postimg.cc/J4RVL9kH/1.webp', 'https://i.postimg.cc/9Qf64Z1W/2.webp', 'https://i.postimg.cc/sDKFDwY6/3.webp', 'https://i.postimg.cc/rp07jTv3/4.webp', 'https://i.postimg.cc/g2Bf3jB3/5.webp', 'https://i.postimg.cc/Bvrkwy36/6.webp', 'https://i.postimg.cc/PJhcdwPn/7.webp', 'https://i.postimg.cc/FFg8DDBr/8.webp', 'https://i.postimg.cc/nzqg8kV1/9.webp', 'https://i.postimg.cc/Wznyz1kF/10.webp', 'https://i.postimg.cc/5NsGMjJD/11.webp', 'https://i.postimg.cc/HsYKKXqQ/12.webp', 'https://i.postimg.cc/cL6z1Z4C/13.webp', 'https://i.postimg.cc/cLjbrjrm/14.webp', 'https://i.postimg.cc/rprYWJ4L/15.webp', 'https://i.postimg.cc/1t17Kq0V/16.webp', 'https://i.postimg.cc/8ctyDX2L/17.webp', 'https://i.postimg.cc/G2P7gmz7/18.webp', 'https://i.postimg.cc/SRyZBbvy/19.webp', 'https://i.postimg.cc/yYpfb5XH/20.webp', 'https://i.postimg.cc/BZg7xtjt/21.webp', 'https://i.postimg.cc/ZK57jZNH/22.webp', 'https://i.postimg.cc/NjWdgHzC/23.webp', 'https://i.postimg.cc/NjyNq4pr/24.webp', 'https://i.postimg.cc/DzLBmzVv/25.webp', 'https://i.postimg.cc/Y0q3Xfv0/26.webp', 'https://i.postimg.cc/9M219jVG/27.webp', 'https://i.postimg.cc/4d1PbFNj/28.webp']
+    desktop: ['images/desktop/1.webp', 'images/desktop/2.webp', 'images/desktop/3.webp', 'images/desktop/4.webp', 'images/desktop/5.webp', 'images/desktop/6.webp'],
+    mobile: ['images/mobile/1.webp', 'images/mobile/2.webp', 'images/mobile/3.webp', 'images/mobile/4.webp', 'images/mobile/5.webp', 'images/mobile/6.webp', 'images/mobile/7.webp', 'images/mobile/8.webp', 'images/mobile/9.webp', 'images/mobile/10.webp', 'images/mobile/11.webp', 'images/mobile/12.webp', 'images/mobile/13.webp', 'images/mobile/14.webp', 'images/mobile/15.webp', 'images/mobile/16.webp', 'images/mobile/17.webp', 'images/mobile/18.webp', 'images/mobile/19.webp', 'images/mobile/20.webp', 'images/mobile/21.webp', 'images/mobile/22.webp', 'images/mobile/23.webp', 'images/mobile/24.webp', 'images/mobile/25.webp', 'images/mobile/26.webp', 'images/mobile/27.webp', 'images/mobile/28.webp']
 };
 const allUniqueTracks = [
     { url: "https://princip.github.io/mp3/Website_Aionios_Trygos.mp3", title: "Aionios Trygos" },
@@ -182,8 +226,13 @@ const state = {
     pinchStartRadius: 0,
     currentRevealRadius: CONFIG.INITIAL_REVEAL_RADIUS,
     targetRevealRadius: CONFIG.INITIAL_REVEAL_RADIUS,
+    ringRadius: CONFIG.INITIAL_REVEAL_RADIUS,
+    isOverInteractive: false,
     activeSheet: null,
+    sheetOpener: null,
     contactFormTimeoutId: null,
+    nowPlayingTimeoutId: null,
+    playerControlsWired: false,
     minControlsWidth: 0,
     sheetCssMaxWidth: 0,
     rootFontSize: 16,
@@ -205,6 +254,12 @@ const DOM = {
     trackTitleElement: document.getElementById('track-title'),
     unmuteOverlay: document.getElementById('unmute-overlay'),
     resetBtn: document.getElementById('reset-btn'),
+    slideCounter: document.getElementById('slide-counter'),
+    nowPlaying: document.getElementById('now-playing'),
+    nowPlayingTitle: document.getElementById('np-title'),
+    nowPlayingBars: document.getElementById('np-bars'),
+    revealHint: document.getElementById('reveal-hint'),
+    revealHintText: document.getElementById('reveal-hint-text'),
     sideButtons: document.querySelector('.side-buttons'),
     sheetButtons: {
         about: document.getElementById('about-btn'),
@@ -235,37 +290,148 @@ const UTILS = {
 };
 
 // =======================================================================
-// === NAVIGATION BUTTON ALIGNMENT ===
+// === FIRST-VISIT REVEAL HINT ===
 // =======================================================================
 
-function resetNavButtonStyles() {
-    DOM.prevButton.style.top = '';
-    DOM.prevButton.style.left = '';
-    DOM.prevButton.style.transform = '';
-    DOM.nextButton.style.top = '';
-    DOM.nextButton.style.transform = '';
-}
+const RevealHint = {
+    storageKey: 'revealHintSeen',
+    visible: false,
+    travel: 0,
+    lastX: null,
+    lastY: null,
+    hideTimeoutId: null,
 
-function alignNavButtons() {
-    if (UTILS.isMobileLayout()) {
-        resetNavButtonStyles();
+    alreadySeen() {
+        try { return localStorage.getItem(this.storageKey) === '1'; } catch (e) { return false; }
+    },
+
+    show() {
+        if (!DOM.revealHint || state.activeSheet || this.alreadySeen()) return;
+        DOM.revealHintText.textContent = UTILS.isTouchDevice() ? 'touch and drag to reveal colour' : 'move to reveal colour';
+        this.visible = true;
+        this.travel = 0;
+        this.lastX = null;
+        DOM.revealHint.classList.add('show');
+        try { localStorage.setItem(this.storageKey, '1'); } catch (e) { /* private mode: show again next time */ }
+        this.hideTimeoutId = setTimeout(() => this.hide(), CONFIG.REVEAL_HINT_MAX_DURATION);
+    },
+
+    hide() {
+        if (!this.visible) return;
+        this.visible = false;
+        clearTimeout(this.hideTimeoutId);
+        DOM.revealHint.classList.remove('show');
+    },
+
+    // Hide once the visitor has actually moved around a little
+    trackMovement(x, y) {
+        if (!this.visible) return;
+        if (this.lastX !== null) this.travel += Math.hypot(x - this.lastX, y - this.lastY);
+        this.lastX = x;
+        this.lastY = y;
+        if (this.travel > 140) this.hide();
+    }
+};
+
+// =======================================================================
+// === CLOUDFLARE TURNSTILE (spam check, used once a site key is set) ===
+// =======================================================================
+
+const Turnstile = {
+    widgetId: null,
+
+    enabled: () => Boolean(CONFIG.TURNSTILE_SITE_KEY),
+
+    init() {
+        if (!this.enabled() || !DOM.contactForm) return;
+        DOM.contactForm.classList.add('uses-turnstile');
+        window.onTurnstileLoad = () => {
+            this.widgetId = window.turnstile.render('#turnstile-widget', {
+                sitekey: CONFIG.TURNSTILE_SITE_KEY,
+                theme: 'dark',
+                size: 'flexible',
+                appearance: 'interaction-only', // most visitors never see it
+            });
+        };
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+    },
+
+    token() {
+        if (this.widgetId === null || !window.turnstile) return '';
+        return window.turnstile.getResponse(this.widgetId) || '';
+    },
+
+    // Each token works once, so get a fresh one after every attempt
+    reset() {
+        if (this.widgetId !== null && window.turnstile) window.turnstile.reset(this.widgetId);
+    }
+};
+
+// =======================================================================
+// === LOCK-SCREEN / NOTIFICATION CONTROLS (Media Session) ===
+// =======================================================================
+
+const MediaSessionControls = {
+    supported: () => 'mediaSession' in navigator,
+
+    init() {
+        if (!this.supported()) return;
+        const setHandler = (action, handler) => {
+            try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) { /* action not supported here */ }
+        };
+        setHandler('play', () => state.player?.play());
+        setHandler('pause', () => state.player?.pause());
+        setHandler('previoustrack', handlePrevTrack);
+        setHandler('nexttrack', handleNextTrack);
+    },
+
+    setTrack(track) {
+        if (!this.supported() || typeof MediaMetadata === 'undefined') return;
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title,
+            artist: CONFIG.ARTIST_NAME,
+            album: CONFIG.ALBUM_NAME,
+            artwork: CONFIG.LOCK_SCREEN_ARTWORK.map(a => ({ ...a, src: new URL(a.src, document.baseURI).href })),
+        });
+    },
+
+    setPlaying(isPlaying) {
+        if (!this.supported()) return;
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+    }
+};
+
+// =======================================================================
+// === NOW PLAYING LINE & PICTURE COUNTER ===
+// =======================================================================
+
+function setNowPlaying(title) {
+    if (!DOM.nowPlayingTitle) return;
+    if (!DOM.nowPlayingTitle.textContent) {
+        DOM.nowPlayingTitle.textContent = title;
         return;
     }
+    DOM.nowPlaying.classList.add('changing');
+    clearTimeout(state.nowPlayingTimeoutId);
+    state.nowPlayingTimeoutId = setTimeout(() => {
+        DOM.nowPlayingTitle.textContent = title;
+        DOM.nowPlaying.classList.remove('changing');
+    }, 350);
+}
 
-    const sideButtonsRect = DOM.sideButtons.getBoundingClientRect();
-    const sideButtonsStyle = window.getComputedStyle(DOM.sideButtons);
-    const gap = parseFloat(sideButtonsStyle.gap) || (0.9375 * state.rootFontSize);
+function setNowPlayingBars(isPlaying) {
+    DOM.nowPlayingBars?.classList.toggle('paused', !isPlaying);
+    DOM.workTrackListElement?.classList.toggle('is-paused', !isPlaying);
+}
 
-    const desiredTop = sideButtonsRect.bottom + gap;
-    const desiredTopRem = desiredTop / state.rootFontSize;
-    const leftRem = sideButtonsRect.left / state.rootFontSize;
-
-    DOM.prevButton.style.top = `${desiredTopRem}rem`;
-    DOM.prevButton.style.left = `${leftRem}rem`;
-    DOM.prevButton.style.transform = 'none';
-
-    DOM.nextButton.style.top = `${desiredTopRem}rem`;
-    DOM.nextButton.style.transform = 'none';
+function updateSlideCounter() {
+    if (!DOM.slideCounter) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    DOM.slideCounter.textContent = `${pad(state.currentVisualSlideIndex + 1)} / ${pad(state.slides.length)}`;
 }
 
 // =======================================================================
@@ -276,9 +442,7 @@ function resetLayoutStyles() {
     if (state.activeSheet) {
         state.activeSheet.style.width = '';
     }
-    if (state.player?.elements.container) {
-        state.player.elements.container.style.transform = '';
-    }
+    DOM.playerWrapper.style.transform = '';
 }
 
 function updateAdaptiveLayout() {
@@ -314,10 +478,9 @@ function updateAdaptiveLayout() {
     const finalPanelWidthRem = finalPanelWidth / rootFontSize;
     state.activeSheet.style.width = `${Math.max(0, finalPanelWidthRem)}rem`;
     
-    if (state.player?.elements.container) {
-        const clampedScale = Math.min(1.0, Math.max(0.5, playerScale)); 
-        state.player.elements.container.style.transform = `scale(${clampedScale})`;
-    }
+    // Scale the player together with its "now playing" line
+    const clampedScale = Math.min(1.0, Math.max(0.5, playerScale));
+    DOM.playerWrapper.style.transform = `scale(${clampedScale})`;
 }
 
 function createGreyscaleImageData(sourceCtx, width, height) {
@@ -384,6 +547,10 @@ function initAudioPlayer() {
     player.on('ready', (event) => {
         const controlsElement = event.detail.plyr.elements.controls;
         if (!controlsElement) return;
+        // "ready" can fire again when the track changes: wire the buttons only once,
+        // otherwise one tap would skip several tracks
+        if (state.playerControlsWired) return;
+        state.playerControlsWired = true;
         const nonFlexibleControls = controlsElement.querySelectorAll('button, .plyr__volume');
         let totalWidth = 0;
         nonFlexibleControls.forEach(el => {
@@ -416,29 +583,24 @@ function initAudioPlayer() {
         Analytics.trackPlay(currentTrack.title, state.currentGlobalTrackIndex);
     });
 
+    player.on('playing', () => {
+        setNowPlayingBars(true);
+        MediaSessionControls.setPlaying(true);
+    });
+
     player.on('pause', () => {
         cancelInitialAutoplay();
         interruptVolumeFade();
+        setNowPlayingBars(false);
+        MediaSessionControls.setPlaying(false);
     });
 
-    // Track audio progress (every 5 seconds to avoid too many requests)
-    let lastProgressUpdate = 0;
+    // Track audio progress: one event each at 25%, 50% and 75%
     player.on('timeupdate', () => {
         if (!player.duration || player.duration === 0) return;
-        
-        const now = Date.now();
-        if (now - lastProgressUpdate < 5000) return; // Only update every 5 seconds
-        lastProgressUpdate = now;
-        
         const currentTrack = allUniqueTracks[state.currentGlobalTrackIndex];
         const percentageListened = (player.currentTime / player.duration) * 100;
-        
-        Analytics.trackProgress(
-            currentTrack.title, 
-            percentageListened,
-            player.duration,
-            player.currentTime
-        );
+        Analytics.checkProgress(currentTrack.title, percentageListened, player.duration, player.currentTime);
     });
 
     player.on('ended', () => {
@@ -482,8 +644,11 @@ function loadGlobalTrack(globalTrackIdx, playImmediately = true) {
             clearInterval(state.volumeFadeInterval);
             state.volumeFadeInterval = null;
         }
-        state.player.volume = 1.0;
-        state.player.muted = false;
+        // Keep the listener's volume instead of jumping to full.
+        // If the opening fade-in was cut short, settle at the usual level.
+        if (!state.userHasSetVolume && state.player.volume < CONFIG.INITIAL_VOLUME) {
+            state.player.volume = CONFIG.INITIAL_VOLUME;
+        }
     }
     state.currentGlobalTrackIndex = globalTrackIdx;
     const track = allUniqueTracks[state.currentGlobalTrackIndex];
@@ -492,8 +657,14 @@ function loadGlobalTrack(globalTrackIdx, playImmediately = true) {
         DOM.trackTitleElement.textContent = "Error: Track not found";
         return;
     }
+    const keptVolume = state.player.volume;
+    const keptMuted = state.player.muted;
     state.player.source = { type: 'audio', sources: [{ src: track.url, type: 'audio/mp3' }] };
+    state.player.volume = keptVolume;
+    state.player.muted = keptMuted;
     DOM.trackTitleElement.textContent = track.title;
+    setNowPlaying(track.title);
+    MediaSessionControls.setTrack(track);
     updateWorkSheetHighlight(state.currentGlobalTrackIndex);
     if (playImmediately) {
         state.player.play().catch(e => console.warn("Autoplay failed:", e));
@@ -530,14 +701,19 @@ function getImageUrlForSlide(index) {
     return imageSet[index % imageSet.length]; 
 }
 
+// Browsers that can turn a picture grey on the graphics chip (fast); others use the pixel loop
+const SUPPORTS_CANVAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined'
+    && 'filter' in CanvasRenderingContext2D.prototype;
+
 function initSlideCanvas(slideElement, index, forceReload = false) {
     const canvas = slideElement.querySelector('.background-canvas');
     if (!canvas) return;
     if (forceReload && state.canvasData.has(slideElement)) { state.canvasData.delete(slideElement); }
     if (state.canvasData.has(slideElement)) return;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const ctx = canvas.getContext('2d');
     const colorCanvas = document.createElement('canvas');
-    const colorCtx = colorCanvas.getContext('2d');
+    // Only the slow fallback reads pixels back, so only it needs this hint
+    const colorCtx = colorCanvas.getContext('2d', { willReadFrequently: !SUPPORTS_CANVAS_FILTER });
     const img = new Image();
     img.crossOrigin = "Anonymous";
     const slideDataEntry = { canvas, ctx, colorCanvas, colorCtx, img: null };
@@ -557,8 +733,8 @@ function sizeAndDrawInitial(slideElement, img) {
     const { canvas, ctx, colorCanvas, colorCtx } = data;
     const dpr = window.devicePixelRatio || 1;
     const { offsetWidth: containerWidth, offsetHeight: containerHeight } = slideElement;
-    const physicalWidth = containerWidth * dpr;
-    const physicalHeight = containerHeight * dpr;
+    const physicalWidth = Math.round(containerWidth * dpr);
+    const physicalHeight = Math.round(containerHeight * dpr);
     if (canvas.width !== physicalWidth || canvas.height !== physicalHeight) {
         canvas.width = physicalWidth; canvas.height = physicalHeight;
         colorCanvas.width = physicalWidth; colorCanvas.height = physicalHeight;
@@ -572,49 +748,83 @@ function sizeAndDrawInitial(slideElement, img) {
     if (imgAspect > canvasAspect) { drawHeight = canvas.height; drawWidth = drawHeight * imgAspect; drawX = (canvas.width - drawWidth) / 2; drawY = 0; }
     else { drawWidth = canvas.width; drawHeight = drawWidth / imgAspect; drawX = 0; drawY = (canvas.height - drawHeight) / 2; }
     colorCtx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
-    const greyImageData = createGreyscaleImageData(colorCtx, canvas.width, canvas.height);
-    ctx.putImageData(greyImageData, 0, 0);
+    if (SUPPORTS_CANVAS_FILTER) {
+        ctx.filter = 'grayscale(1)';
+        ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+        ctx.filter = 'none';
+    } else {
+        const greyImageData = createGreyscaleImageData(colorCtx, canvas.width, canvas.height);
+        ctx.putImageData(greyImageData, 0, 0);
+    }
+}
+
+// Soft-edged brush: colour fades in towards the edge of the circle
+const brush = { canvas: document.createElement('canvas'), size: 0 };
+brush.ctx = brush.canvas.getContext('2d');
+
+function paintColour(ctx, colorCanvas, x, y, radius) {
+    const size = Math.max(2, Math.ceil(radius * 2));
+    if (brush.size !== size) {
+        brush.canvas.width = brush.canvas.height = size;
+        brush.size = size;
+    }
+    const b = brush.ctx;
+    const left = x - size / 2;
+    const top = y - size / 2;
+    b.globalCompositeOperation = 'source-over';
+    b.clearRect(0, 0, size, size);
+    b.drawImage(colorCanvas, left, top, size, size, 0, 0, size, size);
+    b.globalCompositeOperation = 'destination-in';
+    const fade = b.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    fade.addColorStop(0.55, 'rgba(0, 0, 0, 1)');
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    b.fillStyle = fade;
+    b.fillRect(0, 0, size, size);
+    ctx.drawImage(brush.canvas, left, top);
 }
 
 function revealLoop() {
+    state.animationFrameId = null;
     const data = state.canvasData.get(state.slides[state.currentVisualSlideIndex]);
+    const ringTarget = state.isOverInteractive ? CONFIG.RING_DOT_RADIUS : state.currentRevealRadius;
     const isBubbleStatic = Math.abs(state.targetRevealRadius - state.currentRevealRadius) < 0.1;
-    if (state.isGreyscale || (!state.isMouseMoving && !state.isPinching && isBubbleStatic)) {
-        state.animationFrameId = requestAnimationFrame(revealLoop);
+    const isRingStatic = Math.abs(ringTarget - state.ringRadius) < 0.1;
+    const isFollowing = Math.abs(state.mouseX - state.revealerX) > 0.5 || Math.abs(state.mouseY - state.revealerY) > 0.5;
+    // Nothing moving: stop asking for frames (saves battery). Movement wakes the loop again.
+    if (state.isGreyscale || (!state.isMouseMoving && !state.isPinching && !isFollowing && isBubbleStatic && isRingStatic)) {
         return;
     }
     state.revealerX = UTILS.lerp(state.revealerX, state.mouseX, CONFIG.BUBBLE_FOLLOW_LERP_SPEED);
     state.revealerY = UTILS.lerp(state.revealerY, state.mouseY, CONFIG.BUBBLE_FOLLOW_LERP_SPEED);
     state.currentRevealRadius = UTILS.lerp(state.currentRevealRadius, state.targetRevealRadius, CONFIG.BUBBLE_SIZE_LERP_SPEED);
+    state.ringRadius = UTILS.lerp(state.ringRadius, ringTarget, 0.2);
     updateBubbleSize();
     DOM.colorRevealer.style.transform = `translate(${state.revealerX}px, ${state.revealerY}px) translate(-50%, -50%)`;
-    if (!data?.ctx || !data.colorCanvas) {
-        state.animationFrameId = requestAnimationFrame(revealLoop);
-        return;
+    // Over buttons and panels the ring shrinks to a dot and doesn't paint
+    if (data?.ctx && data.colorCanvas && data.img && !state.isOverInteractive) {
+        const dpr = window.devicePixelRatio || 1;
+        try {
+            paintColour(data.ctx, data.colorCanvas, state.revealerX * dpr, state.revealerY * dpr, state.currentRevealRadius * dpr);
+        } catch (e) {
+            console.error("Error drawing image in revealLoop:", e);
+        }
     }
-    const { ctx, colorCanvas } = data;
-    const dpr = window.devicePixelRatio || 1;
-    const physicalRevealerX = state.revealerX * dpr;
-    const physicalRevealerY = state.revealerY * dpr;
-    const physicalRadius = state.currentRevealRadius * dpr;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(physicalRevealerX, physicalRevealerY, physicalRadius, 0, Math.PI * 2);
-    ctx.clip();
-    try {
-        ctx.drawImage(colorCanvas, 0, 0);
-    } catch (e) {
-        console.error("Error drawing image in revealLoop:", e);
-    }
-    ctx.restore();
     state.animationFrameId = requestAnimationFrame(revealLoop);
 }
 
 function startRevealAnimation() { 
     if (state.animationFrameId) cancelAnimationFrame(state.animationFrameId); 
+    state.animationFrameId = null;
     if (state.canvasData.has(state.slides[state.currentVisualSlideIndex])) { 
         state.animationFrameId = requestAnimationFrame(revealLoop); 
     } 
+}
+
+// Restart the loop after it went to sleep
+function wakeRevealAnimation() {
+    if (!state.experienceHasStarted || state.animationFrameId) return;
+    startRevealAnimation();
 }
 
 function stopRevealAnimation() { 
@@ -635,6 +845,7 @@ function showSlide(targetIndex) {
         } 
     });
     if (state.experienceHasStarted) startRevealAnimation();
+    updateSlideCounter();
     preloadNeighborSlides(state.currentVisualSlideIndex);
 }
 
@@ -663,7 +874,9 @@ function toggleSheet(sheetName) {
         sheetElement.classList.add('visible');
         DOM.body.classList.add('sheet-is-open'); 
         state.activeSheet = sheetElement;
+        state.sheetOpener = DOM.sheetButtons[sheetName] || null;
         DOM.sheetButtons[sheetName]?.setAttribute('aria-expanded', 'true');
+        RevealHint.hide();
         updateAdaptiveLayout();
         sheetElement.querySelector('h2, li[tabindex="0"], input, textarea, button, .sheet-close')?.focus();
         
@@ -672,15 +885,36 @@ function toggleSheet(sheetName) {
     }
 }
 
-function closeAllSheets() {
+function closeAllSheets({ returnFocus = false } = {}) {
     if (state.activeSheet === DOM.sheets.contact) {
         resetContactForm();
     }
+    const opener = state.sheetOpener;
+    state.sheetOpener = null;
     Object.values(DOM.sheets).forEach(s => s.classList.remove('visible'));
     Object.values(DOM.sheetButtons).forEach(b => b?.setAttribute('aria-expanded', 'false'));
     DOM.body.classList.remove('sheet-is-open');
     state.activeSheet = null;
     updateAdaptiveLayout();
+    if (returnFocus) opener?.focus();
+}
+
+// Keep keyboard focus inside the open panel (Tab / Shift+Tab wrap around)
+function trapFocusInSheet(event) {
+    if (event.key !== 'Tab' || !state.activeSheet) return;
+    const focusable = [...state.activeSheet.querySelectorAll('button, input, textarea, [tabindex="0"], iframe')]
+        .filter(el => !el.disabled && el.offsetParent !== null && !el.classList.contains('honeypot'));
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const inside = state.activeSheet.contains(document.activeElement);
+    if (event.shiftKey && (document.activeElement === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+    }
 }
 
 function setContactFormState(formState) {
@@ -711,6 +945,12 @@ function setContactFormState(formState) {
             submitButton.disabled = true;
             submitButton.classList.add('feedback-active');
             submitButton.textContent = "incorrect answer. please try again.";
+            state.contactFormTimeoutId = setTimeout(() => setContactFormState('idle'), CONFIG.FORM_VALIDATION_DURATION);
+            break;
+        case 'turnstileError':
+            submitButton.disabled = true;
+            submitButton.classList.add('feedback-active');
+            submitButton.textContent = "spam check not finished. please try again in a moment.";
             state.contactFormTimeoutId = setTimeout(() => setContactFormState('idle'), CONFIG.FORM_VALIDATION_DURATION);
             break;
         case 'serverError': 
@@ -744,27 +984,40 @@ function handleContactFormSubmit(e) {
         return; // Silently fail for bots
     }
     
-    // Captcha validation
-    const captchaInput = document.getElementById('captcha');
-    if (!Captcha.validate(captchaInput.value)) {
-        setContactFormState('captchaError');
-        Captcha.reset();
-        Analytics.track('form_captcha_failed');
-        return;
+    // Spam check: Cloudflare Turnstile once its site key is set, otherwise the maths question
+    let turnstileToken = '';
+    if (Turnstile.enabled()) {
+        turnstileToken = Turnstile.token();
+        if (!turnstileToken) {
+            setContactFormState('turnstileError');
+            Analytics.track('form_captcha_failed', { method: 'turnstile' });
+            return;
+        }
+    } else {
+        const captchaInput = document.getElementById('captcha');
+        if (!Captcha.validate(captchaInput.value)) {
+            setContactFormState('captchaError');
+            Captcha.reset();
+            Analytics.track('form_captcha_failed');
+            return;
+        }
     }
-    
+
     setContactFormState('sending');
     const fd = new FormData(DOM.contactForm);
-    
+
     // Remove honeypot and captcha from submission
     fd.delete('website');
     fd.delete('captcha');
-    
+    fd.delete('cf-turnstile-response'); // sent below under a clearer name
+    const payload = Object.fromEntries(fd);
+    if (turnstileToken) payload.turnstileToken = turnstileToken;
+
     const workerUrl = 'https://contact-form-handler.louiloui.workers.dev';
-    fetch(workerUrl, { 
-        method: 'POST', 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: JSON.stringify(Object.fromEntries(fd)), 
+    fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
     })
     .then(response => { 
         if (!response.ok) { 
@@ -775,10 +1028,11 @@ function handleContactFormSubmit(e) {
         return response.json(); 
     })
     .then(data => { 
-        if (data.success) { 
-            DOM.contactForm.reset(); 
+        if (data.success) {
+            DOM.contactForm.reset();
             setContactFormState('success');
             Captcha.reset();
+            Turnstile.reset();
             
             // Track successful form submission
             Analytics.track('form_submitted', { success: true });
@@ -787,11 +1041,15 @@ function handleContactFormSubmit(e) {
         } 
     })
     .catch(error => { 
-        console.error('Form Submission Error:', error); 
-        if (error.message && error.message.includes('Missing required fields')) { 
-            setContactFormState('validationError'); 
-        } else { 
-            setContactFormState('serverError'); 
+        console.error('Form Submission Error:', error);
+        Turnstile.reset();
+        const message = (error.message || '').toLowerCase();
+        if (message.includes('missing required fields')) {
+            setContactFormState('validationError');
+        } else if (message.includes('verification') || message.includes('turnstile')) {
+            setContactFormState('turnstileError');
+        } else {
+            setContactFormState('serverError');
         }
         
         // Track failed submission
@@ -799,11 +1057,37 @@ function handleContactFormSubmit(e) {
     });
 }
 
+function formatDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return '';
+    const total = Math.round(seconds);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+// Read each track's length from the start of its file (no full download)
+function loadTrackDurations() {
+    allUniqueTracks.forEach((track, idx) => {
+        const probe = new Audio();
+        probe.preload = 'metadata';
+        probe.addEventListener('loadedmetadata', () => {
+            const cell = DOM.workTrackListElement.querySelector(`li[data-global-track-index="${idx}"] .track-length`);
+            if (cell) cell.textContent = formatDuration(probe.duration);
+            probe.removeAttribute('src');
+            probe.load();
+        }, { once: true });
+        probe.src = track.url;
+    });
+}
+
 function populateWorkSheet() { 
     DOM.workTrackListElement.innerHTML = ''; 
     allUniqueTracks.forEach((track, globalIdx) => { 
         const li = document.createElement('li'); 
-        li.textContent = track.title; 
+        li.innerHTML = `
+            <span class="track-number">${String(globalIdx + 1).padStart(2, '0')}</span>
+            <span class="track-name"></span>
+            <span class="track-bars np-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="track-length"></span>`;
+        li.querySelector('.track-name').textContent = track.title;
         li.dataset.globalTrackIndex = globalIdx; 
         li.setAttribute('role', 'button'); 
         li.setAttribute('tabindex', '0'); 
@@ -833,7 +1117,7 @@ function updateWorkSheetHighlight(playingGlobalTrackIdx) {
 function updateRevealerPosition(event) {
     if (state.isGreyscale) {
         state.isGreyscale = false;
-        sizeAndDrawInitial(state.slides[state.currentVisualSlideIndex], state.canvasData.get(state.slides[state.currentVisualSlideIndex]).img);
+        sizeAndDrawInitial(state.slides[state.currentVisualSlideIndex], state.canvasData.get(state.slides[state.currentVisualSlideIndex])?.img);
     }
     let pageX, pageY, target;
     if (event.touches?.length > 0) { 
@@ -851,23 +1135,26 @@ function updateRevealerPosition(event) {
         return; 
     }
 
-    state.mouseX = pageX; 
-    state.mouseY = pageY; 
+    state.mouseX = pageX;
+    state.mouseY = pageY;
     state.isMouseMoving = true;
+    RevealHint.trackMovement(pageX, pageY);
     
     clearTimeout(state.mouseMoveTimeout); 
     state.mouseMoveTimeout = setTimeout(() => { 
         state.isMouseMoving = false;
     }, CONFIG.MOUSE_IDLE_TIMEOUT);
     
-    const interactiveSelector = '.menu-button, .nav-button, .plyr-positioner, .sheet-content, .sheet-close, input, textarea, button, #work-track-list li, #unmute-overlay';
-    const isOverInteractive = target?.closest(interactiveSelector);
-    DOM.colorRevealer.style.opacity = isOverInteractive ? '0' : '1';
+    const interactiveSelector = '.menu-button, .picture-controls, .plyr-positioner, .bottom-sheet, input, textarea, button, #work-track-list li, #unmute-overlay';
+    // Over buttons and panels the ring shrinks to a small dot instead of disappearing
+    state.isOverInteractive = Boolean(target?.closest(interactiveSelector));
+    DOM.colorRevealer.style.opacity = state.isOverInteractive ? '0.6' : '1';
+    wakeRevealAnimation();
 }
 
 function updateBubbleSize() { 
     if (!DOM.colorRevealer) return; 
-    const diameter = state.currentRevealRadius * 2; 
+    const diameter = state.ringRadius * 2; 
     DOM.colorRevealer.style.width = `${diameter}px`; 
     DOM.colorRevealer.style.height = `${diameter}px`; 
 }
@@ -894,7 +1181,6 @@ function handleResize() {
         resizeAllCanvases();
     }
     updateAdaptiveLayout();
-    alignNavButtons();
     setTimeout(() => {
         if (state.experienceHasStarted) {
             startRevealAnimation();
@@ -910,6 +1196,7 @@ function handleBubbleResize(event) {
     const maxRadius = CONFIG.INITIAL_REVEAL_RADIUS * CONFIG.MAX_REVEAL_RADIUS_MULTIPLIER;
     const minRadius = CONFIG.INITIAL_REVEAL_RADIUS * CONFIG.MIN_REVEAL_RADIUS_MULTIPLIER;
     state.targetRevealRadius = Math.max(minRadius, Math.min(maxRadius, state.targetRevealRadius - delta));
+    wakeRevealAnimation();
 }
 
 function handleTouchStart(event) {
@@ -927,7 +1214,7 @@ function handleTouchStart(event) {
 function handleTouchMove(event) {
     if (state.isGreyscale) {
         state.isGreyscale = false;
-        sizeAndDrawInitial(state.slides[state.currentVisualSlideIndex], state.canvasData.get(state.slides[state.currentVisualSlideIndex]).img);
+        sizeAndDrawInitial(state.slides[state.currentVisualSlideIndex], state.canvasData.get(state.slides[state.currentVisualSlideIndex])?.img);
     }
     if (state.isPinching && event.touches.length === 2) {
         event.preventDefault(); 
@@ -939,7 +1226,9 @@ function handleTouchMove(event) {
         let newRadius = state.pinchStartRadius * scaleFactor;
         state.currentRevealRadius = Math.max(minRadius, Math.min(maxRadius, newRadius)); 
         state.targetRevealRadius = state.currentRevealRadius;
+        state.ringRadius = state.currentRevealRadius;
         updateBubbleSize();
+        wakeRevealAnimation();
     } else if (!state.isPinching) { 
         updateRevealerPosition(event); 
     }
@@ -970,9 +1259,10 @@ function initEventListeners() {
     Object.entries(DOM.sheetButtons).forEach(([name, button]) => { 
         button.addEventListener('click', () => toggleSheet(name)); 
     });
-    document.querySelectorAll('.sheet-close').forEach(btn => btn.addEventListener('click', closeAllSheets));
+    document.querySelectorAll('.sheet-close').forEach(btn => btn.addEventListener('click', () => closeAllSheets({ returnFocus: true })));
     document.addEventListener('keydown', (e) => { 
-        if (e.key === 'Escape' && state.activeSheet) closeAllSheets(); 
+        if (e.key === 'Escape' && state.activeSheet) closeAllSheets({ returnFocus: true }); 
+        trapFocusInSheet(e);
     });
     DOM.contactForm.addEventListener('submit', handleContactFormSubmit);
     document.addEventListener('mousemove', updateRevealerPosition);
@@ -1029,27 +1319,12 @@ function main() {
     initEventListeners();
     updateBubbleSize();
     populateWorkSheet();
+    loadTrackDurations();
+    MediaSessionControls.init();
     loadGlobalTrack(state.currentGlobalTrackIndex, false);
     initKeyboardHandlers();
+    Turnstile.init();
     showSlide(state.currentVisualSlideIndex);
-
-    const fontsReady = document.fonts.ready;
-    const lastAnimatedButton = document.querySelector('.menu-button:nth-child(4)');
-    const animationDone = new Promise(resolve => {
-        if (lastAnimatedButton) {
-            lastAnimatedButton.addEventListener('animationend', resolve, { once: true });
-        } else {
-            resolve();
-        }
-    });
-
-    Promise.all([fontsReady, animationDone]).then(() => {
-        console.log("Fonts loaded and animations finished. Aligning nav buttons.");
-        alignNavButtons();
-    });
-
-    const overlayText = DOM.unmuteOverlay.querySelector('p');
-    overlayText.textContent = 'ENTER';
 
     const startExperience = () => {
         if (state.experienceHasStarted) return;
@@ -1063,7 +1338,9 @@ function main() {
         
         // Track experience start
         Analytics.track('experience_started');
-        
+
+        setTimeout(() => RevealHint.show(), CONFIG.REVEAL_HINT_DELAY);
+
         const audioStartDelay = currentLayoutIsMobile ? 6200 : 5200;
 
         state.initialAutoplayTimeoutId = setTimeout(() => {
@@ -1120,11 +1397,13 @@ function main() {
     };
     DOM.unmuteOverlay.addEventListener('touchend', onceHandler, { passive: false });
     DOM.unmuteOverlay.addEventListener('click', onceHandler);
+    DOM.unmuteOverlay.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') onceHandler(event);
+    });
+    DOM.unmuteOverlay.focus({ preventScroll: true });
 }
 
 document.addEventListener('DOMContentLoaded', main);
 
-// Expose analytics for debugging
+// Expose analytics for debugging (window.Analytics.sessionId in the browser console)
 window.Analytics = Analytics;
-console.log('💡 Analytics System Active - Events are sent to server');
-console.log('   Session ID:', Analytics.sessionId);
